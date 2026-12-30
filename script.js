@@ -35,7 +35,7 @@
   const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent';
   const STORAGE = { maps: 'tlv-guide-maps-key', chat: 'tlv-guide-chat-key' };
   const RETRY_DELAY = 2000;
-  const REQUEST_TIMEOUT = 45000;
+  const ANSWER_TIMEOUT = 20000; // זמן מרבי לשאלה אחת, כולל הניסיון החוזר
   const MAX_HISTORY = 20; // 10 שאלות ו-10 תשובות
 
   const $ = (id) => document.getElementById(id);
@@ -294,9 +294,7 @@
 
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  async function sendOnce(contents) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
+  async function sendOnce(contents, signal) {
     try {
       const response = await fetch(GEMINI_URL, {
         method: 'POST',
@@ -306,16 +304,15 @@
           contents: contents,
           generationConfig: { responseMimeType: 'application/json' }
         }),
-        signal: controller.signal
+        signal: signal
       });
       const data = await response.json().catch(() => null);
+      if (signal.aborted) throw new Error('timeout');
       return { status: response.status, ok: response.ok, data: data };
     } catch (error) {
-      throw new ChatError(error.name === 'AbortError'
-        ? 'המדריך לא ענה בזמן. נסו לשאול שוב.'
+      throw new ChatError(signal.aborted
+        ? 'המדריך חשב יותר מדי זמן, אז עצרנו אותו. נסו לשאול שוב.'
         : 'אין חיבור למדריך כרגע. בדקו את האינטרנט ונסו שוב.');
-    } finally {
-      clearTimeout(timer);
     }
   }
 
@@ -348,10 +345,17 @@
     const userTurn = { role: 'user', parts: [{ text: question }] };
     const contents = history.concat(userTurn);
 
-    let result = await sendOnce(contents);
-    if (result.status === 429 || result.status === 503) {
-      await wait(RETRY_DELAY);
-      result = await sendOnce(contents);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ANSWER_TIMEOUT);
+    let result;
+    try {
+      result = await sendOnce(contents, controller.signal);
+      if (result.status === 429 || result.status === 503) {
+        await wait(RETRY_DELAY);
+        result = await sendOnce(contents, controller.signal);
+      }
+    } finally {
+      clearTimeout(timer);
     }
     if (!result.ok) throw new ChatError(errorFor(result));
 
