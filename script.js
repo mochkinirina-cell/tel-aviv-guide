@@ -35,7 +35,7 @@
   const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent';
   const STORAGE = { maps: 'tlv-guide-maps-key', chat: 'tlv-guide-chat-key' };
   const RETRY_DELAY = 2000;
-  const ANSWER_TIMEOUT = 20000; // זמן מרבי לשאלה אחת, כולל הניסיון החוזר
+  const ANSWER_TIMEOUT = 40000; // זמן מרבי לשאלה אחת, כולל הניסיון החוזר
   const MAX_HISTORY = 20; // 10 שאלות ו-10 תשובות
 
   const $ = (id) => document.getElementById(id);
@@ -302,7 +302,10 @@
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
           contents: contents,
-          generationConfig: { responseMimeType: 'application/json' }
+          generationConfig: {
+            responseMimeType: 'application/json',
+            thinkingConfig: { thinkingLevel: 'low' } // חשיבה קצרה, כדי שהתשובה תגיע מהר
+          }
         }),
         signal: signal
       });
