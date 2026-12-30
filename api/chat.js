@@ -1,5 +1,11 @@
 // רץ ב-Vercel: מעביר את השאלה ל-Gemini עם המפתח השמור בהגדרות, כך שהוא לא מגיע לדפדפן
-const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent';
+const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/';
+// כשמודל עמוס או איטי עוברים לבא אחריו. ביחד פחות מ-40 השניות שהעמוד מחכה
+const MODELS = [
+  { name: 'gemini-3.8-flash', timeout: 8000 },
+  { name: 'gemini-3.5-flash-lite', timeout: 14000 },
+  { name: 'gemini-3.6-flash', timeout: 14000 }
+];
 const MAX_BODY = 40000;
 
 function sameSite(req) {
@@ -29,16 +35,21 @@ module.exports = async (req, res) => {
   });
   if (payload.length > MAX_BODY) return fail(413, 'Request too long');
 
-  try {
-    const response = await fetch(GEMINI_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      body: payload,
-      signal: AbortSignal.timeout(45000)
-    });
-    const data = await response.json();
-    return res.status(response.status).json(data);
-  } catch (error) {
-    return fail(502, 'Gemini is unreachable');
+  let last = { status: 503, data: { error: { message: 'Gemini is busy' } } };
+  for (const model of MODELS) {
+    try {
+      const response = await fetch(GEMINI_URL + model.name + ':generateContent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: payload,
+        signal: AbortSignal.timeout(model.timeout)
+      });
+      last = { status: response.status, data: await response.json() };
+      res.setHeader('X-Guide-Model', model.name);
+      if (response.status !== 429 && response.status < 500) break;
+    } catch (error) {
+      console.warn(model.name + ' did not answer: ' + error.name);
+    }
   }
+  return res.status(last.status).json(last.data);
 };
