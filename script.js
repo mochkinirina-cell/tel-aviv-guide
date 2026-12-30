@@ -64,8 +64,22 @@
     }
   }
 
-  const mapsKey = readKey('maps');
+  let mapsKey = readKey('maps');
   const chatKey = readKey('chat');
+  // ב-Vercel המפתחות שמורים בהגדרות של האתר, ואז לא מבקשים אותם מהמבקרים
+  let sharedMaps = false;
+  let sharedChat = false;
+
+  async function loadSharedKeys() {
+    try {
+      const response = await fetch('api/config', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+      if (!response.ok) return;
+      const config = await response.json();
+      sharedMaps = Boolean(config.mapsKey);
+      sharedChat = Boolean(config.chat);
+      if (sharedMaps) mapsKey = config.mapsKey;
+    } catch (error) { /* אין מפתחות משותפים, למשל ב-Live Server */ }
+  }
   let setupOpener = null;
 
   function openSetup(event) {
@@ -73,7 +87,7 @@
     $('maps-key').value = readKey('maps');
     $('chat-key').value = readKey('chat');
     $('setup-error').textContent = '';
-    $('setup-cancel').hidden = !(mapsKey || chatKey);
+    $('setup-cancel').hidden = !(mapsKey || chatKey || sharedChat);
     $('app').inert = true;
     $('setup').hidden = false;
     $('maps-key').focus();
@@ -250,7 +264,8 @@
 
     // Google קוראת לפונקציה הזו כשהמפתח לא מתקבל
     window.gm_authFailure = () => {
-      showMapMessage('Google לא קיבלה את המפתח למפה. כדאי לבדוק שהוא הועתק במלואו.', 'החלפת המפתח למפה');
+      if (sharedMaps) showMapMessage('המפה לא זמינה כרגע. נסו שוב מאוחר יותר.');
+      else showMapMessage('Google לא קיבלה את המפתח למפה. כדאי לבדוק שהוא הועתק במלואו.', 'החלפת המפתח למפה');
     };
     window.initTelAvivMap = () => {
       try {
@@ -296,9 +311,11 @@
 
   async function sendOnce(contents, signal) {
     try {
-      const response = await fetch(GEMINI_URL, {
+      const headers = { 'Content-Type': 'application/json' };
+      if (!sharedChat) headers['x-goog-api-key'] = chatKey;
+      const response = await fetch(sharedChat ? 'api/chat' : GEMINI_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chatKey },
+        headers: headers,
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
           contents: contents,
@@ -324,6 +341,7 @@
     if (result.status === 429) return 'נשלחו יותר מדי שאלות, או שנגמרה המכסה של המפתח. נסו שוב מאוחר יותר.';
     if (result.status === 503) return 'המדריך עמוס כרגע. נסו שוב בעוד דקה.';
     if (result.status === 401 || result.status === 403 || /API_KEY_INVALID|API key/i.test(details)) {
+      if (sharedChat) return 'הצ\'אט לא זמין כרגע. נסו שוב מאוחר יותר.';
       return 'Google לא קיבלה את המפתח לצ\'אט. אפשר להחליף אותו בכפתור "החלפת מפתחות" בתחתית העמודה.';
     }
     return 'משהו השתבש אצל המדריך (שגיאה ' + result.status + '). נסו שוב.';
@@ -382,7 +400,7 @@
   $('ask-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const question = $('question').value.trim();
-    if (!chatKey || $('ask-button').disabled) return;
+    if ($('ask-button').disabled) return;
     if (!question) { $('question').focus(); return; }
 
     setBusy(true);
@@ -403,15 +421,24 @@
 
   // ---------- התחלה ----------
 
-  buildList();
-
-  if (!chatKey) {
-    $('chat-notice').hidden = false;
-    $('answer').hidden = true;
-    $('question').disabled = true;
+  async function start() {
+    buildList();
     $('ask-button').disabled = true;
+    showMapMessage('המפה נטענת…');
+    await loadSharedKeys();
+
+    if (sharedChat || chatKey) {
+      $('ask-button').disabled = false;
+    } else {
+      $('chat-notice').hidden = false;
+      $('answer').hidden = true;
+      $('question').disabled = true;
+    }
+    $('change-keys').hidden = sharedMaps && sharedChat;
+
+    loadMap();
+    if (!mapsKey && !chatKey && !sharedChat) openSetup();
   }
 
-  if (mapsKey || chatKey) loadMap();
-  else openSetup();
+  start();
 })();
