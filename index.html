@@ -17,6 +17,24 @@
         <p class="intro">בחרו מקום או שאלו את המדריך, והמפה תגיע אליו.</p>
       </header>
 
+      <section class="weather" aria-labelledby="weather-title">
+        <h2 id="weather-title">מזג האוויר עכשיו</h2>
+        <p id="weather-status" role="status">בודקים את התחזית…</p>
+        <div id="weather-content" hidden>
+          <div class="weather-now">
+            <span class="weather-icon" id="weather-icon" aria-hidden="true"></span>
+            <span class="weather-temp" id="weather-temp"></span>
+            <span>
+              <span class="weather-condition" id="weather-condition"></span>
+              <span class="weather-details" id="weather-details"></span>
+            </span>
+          </div>
+          <h3>מה ללבוש</h3>
+          <ul class="wear" id="wear"></ul>
+          <a class="weather-source" href="https://open-meteo.com/" target="_blank" rel="noopener">התחזית מ-Open-Meteo</a>
+        </div>
+      </section>
+
       <section class="chat" aria-label="שאלות למדריך">
         <p class="answer" id="answer" role="status">שלום! ספרו לי מה בא לכם לעשות, ואמצא לכם מקום מתאים.</p>
         <form class="ask" id="ask-form">

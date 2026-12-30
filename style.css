@@ -27,7 +27,7 @@ body {
 
 button, input { font: inherit; }
 button { cursor: pointer; }
-h1, h2, p { margin: 0; }
+h1, h2, h3, p { margin: 0; }
 
 :focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; box-shadow: 0 0 0 2px var(--navy); }
 
@@ -50,6 +50,20 @@ h1, h2, p { margin: 0; }
 
 h1 { color: var(--navy); font-size: 1.75rem; line-height: 1.2; font-weight: 700; text-wrap: balance; }
 .intro { margin-top: 8px; color: var(--muted); }
+
+/* מזג אוויר */
+.weather { padding: 14px 16px; background: #e8f3f5; border-radius: 10px; }
+.weather h2, .weather h3 { color: var(--navy); font-size: 1rem; font-weight: 700; }
+.weather h3 { margin-top: 10px; }
+.weather-now { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+.weather-icon { font-size: 2rem; line-height: 1; }
+.weather-temp { color: var(--navy); font-size: 2.1rem; font-weight: 700; line-height: 1; }
+.weather-condition, .weather-details { display: block; line-height: 1.35; }
+.weather-condition { font-weight: 600; }
+.weather-details { color: #45546b; font-size: .875rem; }
+.wear { margin: 2px 0 0; padding-inline-start: 18px; }
+.wear li::marker { color: var(--beach); }
+.weather-source { display: inline-block; margin-top: 6px; color: #45546b; font-size: .8rem; }
 
 /* צ'אט */
 .chat { display: grid; gap: 14px; }

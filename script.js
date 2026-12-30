@@ -287,6 +287,91 @@
     document.head.append(script);
   }
 
+  // ---------- מזג אוויר ----------
+
+  const WEATHER_URL = 'https://api.open-meteo.com/v1/forecast?' + new URLSearchParams({
+    latitude: CENTER.lat, longitude: CENTER.lng, timezone: 'Asia/Jerusalem', forecast_hours: 12,
+    current: 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day',
+    hourly: 'apparent_temperature,precipitation_probability,uv_index,wind_speed_10m'
+  });
+  const WEATHER_REFRESH = 30 * 60 * 1000;
+  let weatherSummary = '';
+
+  // קודי מזג האוויר הבינלאומיים (WMO)
+  function describeWeather(code, isDay) {
+    if (code === 0) return isDay ? ['☀️', 'שמיים בהירים'] : ['🌙', 'לילה בהיר'];
+    if (code <= 2) return [isDay ? '🌤️' : '☁️', 'מעונן חלקית'];
+    if (code === 3) return ['☁️', 'מעונן'];
+    if (code <= 48) return ['🌫️', 'ערפל'];
+    if (code <= 57) return ['🌦️', 'טפטוף'];
+    if (code <= 67) return ['🌧️', 'גשם'];
+    if (code <= 77) return ['🌨️', 'שלג'];
+    if (code <= 82) return ['🌧️', 'ממטרים'];
+    if (code <= 86) return ['🌨️', 'שלג'];
+    return ['⛈️', 'סופת רעמים'];
+  }
+
+  // הכול לפי "מרגיש כמו" ב-12 השעות הקרובות
+  function whatToWear(day) {
+    const tips = [];
+    if (day.high >= 27) tips.push('בגדים קצרים, קלים ובהירים');
+    else if (day.high >= 21) tips.push('חולצה קצרה ומכנסיים נוחים');
+    else if (day.high >= 15) tips.push('חולצה ארוכה ומכנסיים ארוכים');
+    else if (day.high >= 10) tips.push('סוודר ומעיל');
+    else tips.push('מעיל חם, צעיף ושכבות');
+
+    if (day.high >= 21 && day.low < 18) tips.push('קפוצ\'ון או ז\'קט קל, כי יתקרר בהמשך');
+    else if (day.high >= 15 && day.high < 21 && day.low < 15) tips.push('ז\'קט חם, כי יהיה קריר');
+
+    if (day.rain >= 40) tips.push('מטרייה ונעליים סגורות שלא נרטבות');
+    else tips.push('נעליים נוחות להליכה');
+    if (day.wind >= 35) tips.push('מעיל רוח, כי הרוח חזקה');
+    if (day.uv >= 3) tips.push('כובע, משקפי שמש וקרם הגנה');
+    return tips;
+  }
+
+  async function loadWeather() {
+    try {
+      const response = await fetch(WEATHER_URL, { signal: AbortSignal.timeout(10000) });
+      if (!response.ok) throw new Error('weather ' + response.status);
+      const data = await response.json();
+      const now = data.current;
+      const max = (name) => Math.max(...data.hourly[name]);
+      const day = {
+        high: Math.max(now.apparent_temperature, max('apparent_temperature')),
+        low: Math.min(now.apparent_temperature, ...data.hourly.apparent_temperature),
+        rain: now.weather_code >= 51 ? 100 : max('precipitation_probability'),
+        wind: Math.max(now.wind_speed_10m, max('wind_speed_10m')),
+        uv: max('uv_index')
+      };
+      if (![now.temperature_2m, day.high, day.low, day.rain, day.wind, day.uv].every(Number.isFinite)) throw new Error('weather data');
+
+      const [icon, condition] = describeWeather(now.weather_code, now.is_day === 1);
+      const temperature = Math.round(now.temperature_2m);
+      const feels = Math.round(now.apparent_temperature);
+      const rain = max('precipitation_probability');
+      const tips = whatToWear(day);
+
+      $('weather-icon').textContent = icon;
+      $('weather-temp').textContent = temperature + '°';
+      $('weather-condition').textContent = condition;
+      $('weather-details').textContent = 'מרגיש כמו ' + feels + '°, סיכוי לגשם ' + rain + '%';
+      $('wear').replaceChildren(...tips.map((tip) => element('li', '', tip)));
+      $('weather-status').hidden = true;
+      $('weather-content').hidden = false;
+
+      weatherSummary = 'עכשיו ' + condition + ', ' + temperature + ' מעלות, מרגיש כמו ' + feels +
+        '. ב-12 השעות הקרובות: מרגיש כמו ' + Math.round(day.low) + ' עד ' + Math.round(day.high) +
+        ' מעלות, סיכוי מרבי לגשם ' + rain + '%. מומלץ ללבוש: ' + tips.join('; ') + '.';
+    } catch (error) {
+      console.warn('Weather is unavailable', error);
+      weatherSummary = '';
+      $('weather-content').hidden = true;
+      $('weather-status').textContent = 'התחזית לא זמינה כרגע.';
+      $('weather-status').hidden = false;
+    }
+  }
+
   // ---------- צ'אט ----------
 
   const history = [];
@@ -296,7 +381,9 @@
     'בכל תשובה בחר מקום אחד בלבד מהרשימה שלמטה, המתאים ביותר לשאלה ולהמשך השיחה.',
     'החזר רק JSON במבנה הזה, בלי טקסט נוסף: {"placeId": "ה-id מהרשימה", "answer": "תשובה"}',
     'התשובה בעברית, משפט אחד עד שלושה, בלי Markdown, ומזכירה את שם המקום שנבחר.',
-    'אל תמציא שעות פתיחה, מחירים, אירועים או מזג אוויר. אם שואלים עליהם, אמור שכדאי לבדוק מראש.',
+    'אל תמציא שעות פתיחה, מחירים או אירועים. אם שואלים עליהם, אמור שכדאי לבדוק מראש.',
+    'על מזג אוויר ולבוש ענה רק לפי נתוני התחזית שבסוף. אם אין נתונים, אמור שכדאי לבדוק תחזית.',
+    'כשיש סיכוי גבוה לגשם העדף מקום מקורה, אלא אם ביקשו אחרת.',
     'אם השאלה לא קשורה לטיול, ענה בקצרה שאתה עוזר בטיולים בתל אביב והצע מקום מהרשימה.',
     'רשימת המקומות:',
     JSON.stringify(PLACES.map((place) => ({
@@ -317,7 +404,7 @@
         method: 'POST',
         headers: headers,
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          systemInstruction: { parts: [{ text: SYSTEM_PROMPT + '\nתחזית לתל אביב: ' + (weatherSummary || 'אין נתונים') }] },
           contents: contents,
           generationConfig: {
             responseMimeType: 'application/json',
@@ -423,6 +510,8 @@
 
   async function start() {
     buildList();
+    loadWeather();
+    setInterval(loadWeather, WEATHER_REFRESH);
     $('ask-button').disabled = true;
     showMapMessage('המפה נטענת…');
     await loadSharedKeys();
