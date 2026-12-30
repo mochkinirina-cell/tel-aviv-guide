@@ -1,0 +1,244 @@
+:root {
+  --navy: #14305c;
+  --navy-dark: #0c2145;
+  --ink: #1c2a40;
+  --muted: #54627a;
+  --panel: #fbfcfe;
+  --line: #d9e0ea;
+  --yellow: #ffcb2e;
+  --yellow-soft: #fff3c9;
+  --food: #c4312b;
+  --beach: #0b7f86;
+  --culture: #2563c9;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body { height: 100%; margin: 0; }
+
+body {
+  color: var(--ink);
+  background: var(--panel);
+  font-family: "Segoe UI", "Arial Hebrew", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+button, input { font: inherit; }
+button { cursor: pointer; }
+h1, h2, p { margin: 0; }
+
+:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; box-shadow: 0 0 0 2px var(--navy); }
+
+/* מבנה העמוד: ב-RTL העמודה הראשונה היא הימנית */
+.app {
+  display: grid;
+  grid-template-columns: 400px minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 26px 24px 18px;
+  overflow-y: auto;
+  border-inline-end: 1px solid var(--line);
+}
+
+h1 { color: var(--navy); font-size: 1.75rem; line-height: 1.2; font-weight: 700; text-wrap: balance; }
+.intro { margin-top: 8px; color: var(--muted); }
+
+/* צ'אט */
+.chat { display: grid; gap: 14px; }
+
+.answer {
+  padding-inline-start: 14px;
+  border-inline-start: 5px solid var(--yellow);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.answer.is-loading { color: var(--muted); }
+
+.ask { display: flex; gap: 8px; }
+.ask input, .field input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 12px;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #8794a8;
+  border-radius: 8px;
+}
+.ask input::placeholder { color: #667389; }
+.ask button, .main-button {
+  min-height: 46px;
+  padding: 0 20px;
+  color: #fff;
+  background: var(--navy);
+  border: 0;
+  border-radius: 8px;
+  font-weight: 600;
+}
+.ask button:hover, .main-button:hover { background: var(--navy-dark); }
+.ask button:disabled, .ask input:disabled { opacity: .55; cursor: not-allowed; }
+
+.notice { padding: 12px 14px; background: var(--yellow-soft); border-radius: 8px; }
+
+.link-button {
+  padding: 6px 0;
+  color: var(--navy);
+  background: none;
+  border: 0;
+  font-size: .9rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* סינון */
+.filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.filters button {
+  min-height: 40px;
+  padding: 0 15px;
+  color: var(--navy);
+  background: #fff;
+  border: 1px solid var(--navy);
+  border-radius: 20px;
+}
+.filters button:hover { background: #e9eff8; }
+.filters button[aria-pressed="true"] { color: #fff; background: var(--navy); }
+
+/* רשימה */
+.places { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.places li { border-bottom: 1px solid var(--line); }
+.place {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  column-gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 10px;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  text-align: start;
+}
+.place:hover { background: #edf2f9; }
+.place[aria-current="true"] { background: var(--yellow); }
+.place:focus-visible { outline-offset: -3px; }
+.place-dot { width: 14px; height: 14px; border-radius: 4px; background: var(--category); }
+.place-name { display: block; font-weight: 600; line-height: 1.35; }
+.place-english { display: block; color: var(--muted); font-size: .875rem; line-height: 1.35; }
+.place[aria-current="true"] .place-english { color: var(--ink); }
+
+.food { --category: var(--food); }
+.beach { --category: var(--beach); }
+.culture { --category: var(--culture); }
+
+footer { margin-top: auto; }
+
+/* מפה */
+.map-area { position: relative; min-width: 0; min-height: 0; background: #dfe8ee; }
+#map { width: 100%; height: 100%; }
+.map-message {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  background: #dfe8ee;
+  text-align: center;
+  font-size: 1.1rem;
+}
+.map-message p { max-width: 34ch; }
+
+.sign {
+  position: relative;
+  margin-bottom: 7px;
+  padding: 4px 9px;
+  color: #fff;
+  background: var(--category);
+  border: 2px solid #fff;
+  border-radius: 6px;
+  box-shadow: 0 2px 5px rgb(12 33 69 / .35);
+  font: 600 13px/1.3 "Segoe UI", "Arial Hebrew", Arial, sans-serif;
+  white-space: nowrap;
+  direction: rtl;
+}
+.sign::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  border: 7px solid transparent;
+  border-top-color: var(--category);
+  border-bottom: 0;
+  transform: translateX(-50%);
+}
+.sign.is-selected { --category: var(--yellow); color: var(--navy-dark); border-color: var(--navy-dark); font-size: 15px; }
+
+.info-title { color: var(--navy); font-size: 1.05rem; font-weight: 700; }
+.info { max-width: 250px; color: var(--ink); font: 400 15px/1.5 "Segoe UI", "Arial Hebrew", Arial, sans-serif; direction: rtl; text-align: right; }
+.info-kids { margin-top: 6px; font-weight: 600; }
+
+/* מסך פתיחה */
+.setup {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  padding: 20px;
+  overflow-y: auto;
+  background: linear-gradient(to bottom, var(--navy) 0 58%, var(--beach) 58% 76%, #f3dfab 76%);
+}
+.setup-card {
+  width: min(100%, 500px);
+  margin: auto;
+  padding: 34px 32px 24px;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 14px 40px rgb(12 33 69 / .3);
+}
+.setup h2 { color: var(--navy); font-size: 2.2rem; line-height: 1.2; }
+.setup-intro { margin: 6px 0 26px; color: var(--muted); font-size: 1.1rem; }
+.field { margin-bottom: 18px; }
+.field label { display: block; margin-bottom: 6px; font-weight: 600; }
+.field-row { display: flex; gap: 8px; }
+.field a {
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  color: var(--navy);
+  border: 1px solid var(--navy);
+  border-radius: 8px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.field a:hover { background: #e9eff8; }
+.setup-error { color: #b02822; font-weight: 600; }
+.setup-error:not(:empty) { margin-bottom: 14px; }
+.start-button { width: 100%; min-height: 56px; font-size: 1.2rem; }
+#setup-cancel { display: block; margin: 10px auto 0; }
+.setup-note { margin-top: 14px; color: var(--muted); font-size: .875rem; text-align: center; }
+
+/* טלפון: המפה למעלה והעמודה מתחתיה */
+@media (max-width: 760px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 42% minmax(0, 1fr); }
+  .map-area { grid-row: 1; }
+  .panel { grid-row: 2; padding: 18px 16px 14px; border: 0; }
+  h1 { font-size: 1.45rem; }
+  .setup-card { padding: 26px 20px 20px; }
+  .setup h2 { font-size: 1.9rem; }
+}
+
+@media (max-width: 400px) {
+  .field-row { flex-direction: column; }
+  .field-row input { flex: none; width: 100%; }
+  .field a { justify-content: center; min-height: 44px; }
+}

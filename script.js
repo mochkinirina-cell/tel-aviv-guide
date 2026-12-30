@@ -1,0 +1,410 @@
+(function () {
+  'use strict';
+
+  // ---------- נתונים ----------
+
+  const PLACES = [
+    { id: 'port', name: 'נמל תל אביב', english: 'Tel Aviv Port', short: 'הנמל', category: 'food', lat: 32.0965, lng: 34.7733, kids: true,
+      text: 'מסעדות ובתי קפה על טיילת עץ רחבה מול הים.' },
+    { id: 'sarona', name: 'שרונה מרקט', english: 'Sarona Market', short: 'שרונה', category: 'food', lat: 32.0715, lng: 34.7868, kids: true,
+      text: 'שוק אוכל מקורה וממוזג, ליד בתי המושבה הטמפלרית ששופצו.' },
+    { id: 'carmel', name: 'שוק הכרמל', english: 'Carmel Market', short: 'שוק הכרמל', category: 'food', lat: 32.0687, lng: 34.7690, kids: false,
+      text: 'השוק הגדול של העיר: דוכני פירות, תבלינים ואוכל רחוב, והרבה צפיפות.' },
+    { id: 'levinsky', name: 'שוק לוינסקי', english: 'Levinsky Market', short: 'לוינסקי', category: 'food', lat: 32.0602, lng: 34.7726, kids: false,
+      text: 'רחוב של חנויות תבלינים, מעדניות ובתי קפה קטנים בשכונת פלורנטין.' },
+    { id: 'metzitzim', name: 'חוף מציצים', english: 'Metzitzim Beach', short: 'מציצים', category: 'beach', lat: 32.0936, lng: 34.7710, kids: true,
+      text: 'חוף במפרץ קטן ונעים, במרחק הליכה מנמל תל אביב.' },
+    { id: 'gordon', name: 'חוף גורדון', english: 'Gordon Beach', short: 'גורדון', category: 'beach', lat: 32.0828, lng: 34.7675, kids: true,
+      text: 'חוף מרכזי ותוסס, עם מגרשי כדורעף וטיילת לאורכו.' },
+    { id: 'frishman', name: 'חוף פרישמן', english: 'Frishman Beach', short: 'פרישמן', category: 'beach', lat: 32.0803, lng: 34.7669, kids: true,
+      text: 'חוף רחב במרכז העיר, קרוב לבתי קפה ולמלונות.' },
+    { id: 'jerusalem', name: 'חוף ירושלים', english: 'Jerusalem Beach', short: 'ירושלים', category: 'beach', lat: 32.0739, lng: 34.7642, kids: true,
+      text: 'חוף עירוני בקצה רחוב אלנבי, נוח לשילוב עם ביקור בשוק הכרמל.' },
+    { id: 'art-museum', name: 'מוזיאון תל אביב לאמנות', english: 'Tel Aviv Museum of Art', short: 'מוזיאון תל אביב', category: 'culture', lat: 32.0773, lng: 34.7869, kids: true,
+      text: 'אמנות ישראלית ובינלאומית, מודרנית ועכשווית, במבנה מרשים.' },
+    { id: 'habima', name: 'תיאטרון הבימה', english: 'Habima Theatre', short: 'הבימה', category: 'culture', lat: 32.0725, lng: 34.7793, kids: false,
+      text: 'התיאטרון הלאומי, ולידו כיכר עם גינה שקועה בקצה שדרות רוטשילד.' },
+    { id: 'eretz-israel', name: 'מוזיאון ארץ ישראל', english: 'Eretz Israel Museum', short: 'ארץ ישראל', category: 'culture', lat: 32.1028, lng: 34.7956, kids: true,
+      text: 'ביתנים וגן פתוח על ההיסטוריה והתרבות של הארץ, סביב תל קסילה.' },
+    { id: 'clock-tower', name: 'מגדל השעון ביפו', english: 'Jaffa Clock Tower', short: 'מגדל השעון', category: 'culture', lat: 32.0556, lng: 34.7566, kids: true,
+      text: 'מגדל מהתקופה העות\'מאנית, ונקודת פתיחה טובה לסיור ביפו העתיקה.' }
+  ];
+
+  const CATEGORY_NAMES = { food: 'אוכל', beach: 'חופים', culture: 'תרבות' };
+  const CENTER = { lat: 32.0790, lng: 34.7760 };
+  const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent';
+  const STORAGE = { maps: 'tlv-guide-maps-key', chat: 'tlv-guide-chat-key' };
+  const RETRY_DELAY = 2000;
+  const REQUEST_TIMEOUT = 45000;
+  const MAX_HISTORY = 20; // 10 שאלות ו-10 תשובות
+
+  const $ = (id) => document.getElementById(id);
+  const findPlace = (id) => PLACES.find((place) => place.id === id);
+
+  // ---------- מפתחות ----------
+
+  function readKey(name) {
+    try { return localStorage.getItem(STORAGE[name]) || ''; } catch (error) { return ''; }
+  }
+
+  // מסיר רווחים וגם תווי כיוון נסתרים שמצטרפים לפעמים בהעתקה
+  function cleanKey(value) {
+    return value.replace(/[^\x21-\x7E]/g, '');
+  }
+
+  function saveKeys(keys) {
+    try {
+      Object.keys(STORAGE).forEach((name) => {
+        if (keys[name]) localStorage.setItem(STORAGE[name], keys[name]);
+        else localStorage.removeItem(STORAGE[name]);
+      });
+      return Object.keys(STORAGE).every((name) => readKey(name) === keys[name]);
+    } catch (error) {
+      return false;
+    }
+  }
+
+  const mapsKey = readKey('maps');
+  const chatKey = readKey('chat');
+  let setupOpener = null;
+
+  function openSetup(event) {
+    setupOpener = event ? event.currentTarget : null;
+    $('maps-key').value = readKey('maps');
+    $('chat-key').value = readKey('chat');
+    $('setup-error').textContent = '';
+    $('setup-cancel').hidden = !(mapsKey || chatKey);
+    $('app').inert = true;
+    $('setup').hidden = false;
+    $('maps-key').focus();
+  }
+
+  function closeSetup() {
+    $('setup').hidden = true;
+    $('app').inert = false;
+    if (setupOpener) setupOpener.focus();
+  }
+
+  $('setup-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const keys = { maps: cleanKey($('maps-key').value), chat: cleanKey($('chat-key').value) };
+    if (!keys.maps && !keys.chat) {
+      $('setup-error').textContent = 'צריך להדביק לפחות מפתח אחד.';
+      $('maps-key').focus();
+      return;
+    }
+    if (!saveKeys(keys)) {
+      $('setup-error').textContent = 'הדפדפן לא מאפשר לשמור את המפתחות. כדאי לנסות חלון רגיל ולא חלון פרטי.';
+      return;
+    }
+    location.reload();
+  });
+
+  $('setup-cancel').addEventListener('click', closeSetup);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !$('setup').hidden && !$('setup-cancel').hidden) closeSetup();
+  });
+  document.querySelectorAll('[data-open-setup]').forEach((button) => button.addEventListener('click', openSetup));
+
+  // ---------- רשימה, סינון ובחירה ----------
+
+  const listButtons = {};
+  const markers = {};
+  let map = null;
+  let infoWindow = null;
+  let selectedId = null;
+  let activeFilter = 'all';
+
+  const isVisible = (place) => activeFilter === 'all' || place.category === activeFilter;
+
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  function buildList() {
+    PLACES.forEach((place) => {
+      const item = element('li');
+      const button = element('button', 'place ' + place.category);
+      button.type = 'button';
+      const names = element('span');
+      const english = element('span', 'place-english', place.english);
+      english.lang = 'en';
+      names.append(element('span', 'place-name', place.name), english);
+      button.append(element('span', 'place-dot'), names);
+      button.addEventListener('click', () => selectPlace(place.id));
+      item.append(button);
+      $('places').append(item);
+      listButtons[place.id] = button;
+    });
+  }
+
+  function setFilter(filter) {
+    activeFilter = filter;
+    document.querySelectorAll('[data-filter]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.filter === filter));
+    });
+    PLACES.forEach((place) => {
+      const visible = isVisible(place);
+      listButtons[place.id].parentElement.hidden = !visible;
+      if (markers[place.id]) markers[place.id].marker.map = visible ? map : null;
+    });
+    if (selectedId && !isVisible(findPlace(selectedId))) clearSelection();
+  }
+
+  function paintSelection() {
+    PLACES.forEach((place) => {
+      const selected = place.id === selectedId;
+      if (selected) listButtons[place.id].setAttribute('aria-current', 'true');
+      else listButtons[place.id].removeAttribute('aria-current');
+      if (markers[place.id]) {
+        markers[place.id].sign.classList.toggle('is-selected', selected);
+        markers[place.id].marker.zIndex = selected ? 1000 : null;
+      }
+    });
+  }
+
+  function clearSelection() {
+    selectedId = null;
+    if (infoWindow) infoWindow.close();
+    paintSelection();
+  }
+
+  function selectPlace(id) {
+    const place = findPlace(id);
+    if (!isVisible(place)) setFilter('all');
+    selectedId = id;
+    paintSelection();
+    listButtons[id].scrollIntoView({ block: 'nearest' });
+    showOnMap(place);
+  }
+
+  $('filters').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-filter]');
+    if (button) setFilter(button.dataset.filter);
+  });
+
+  // ---------- מפה ----------
+
+  function showOnMap(place) {
+    if (!map) return; // אם המפה עוד נטענת, הבחירה תוצג כשהיא תהיה מוכנה
+    if (map.getZoom() < 15) map.setZoom(15);
+    map.panTo({ lat: place.lat, lng: place.lng });
+
+    const content = element('div', 'info');
+    content.append(
+      element('p', '', place.text),
+      element('p', 'info-kids', place.kids ? 'מתאים לילדים' : 'פחות מתאים לילדים')
+    );
+    infoWindow.setHeaderContent(element('div', 'info-title', place.name));
+    infoWindow.setContent(content);
+    infoWindow.open({ map: map, anchor: markers[place.id].marker });
+  }
+
+  function showMapMessage(text, buttonText) {
+    $('map-message-text').textContent = text;
+    $('map-message-button').hidden = !buttonText;
+    if (buttonText) $('map-message-button').textContent = buttonText;
+    $('map-message').hidden = false;
+  }
+
+  function initMap() {
+    const AdvancedMarkerElement = google.maps.marker.AdvancedMarkerElement;
+    map = new google.maps.Map($('map'), {
+      center: CENTER,
+      zoom: 13,
+      mapId: 'DEMO_MAP_ID',
+      gestureHandling: 'greedy',
+      clickableIcons: false,
+      mapTypeControl: false,
+      streetViewControl: false
+    });
+    infoWindow = new google.maps.InfoWindow();
+    infoWindow.addListener('closeclick', clearSelection);
+
+    PLACES.forEach((place) => {
+      const sign = element('div', 'sign ' + place.category, place.short);
+      const marker = new AdvancedMarkerElement({
+        map: isVisible(place) ? map : null,
+        position: { lat: place.lat, lng: place.lng },
+        title: place.name,
+        content: sign,
+        gmpClickable: true
+      });
+      marker.addEventListener('gmp-click', () => selectPlace(place.id));
+      markers[place.id] = { marker: marker, sign: sign };
+    });
+
+    $('map-message').hidden = true;
+    if (selectedId) selectPlace(selectedId);
+  }
+
+  function loadMap() {
+    if (!mapsKey) {
+      showMapMessage('המפה עוד לא פעילה, כי חסר המפתח למפה.', 'הוספת מפתח למפה');
+      return;
+    }
+    showMapMessage('המפה נטענת…');
+
+    // Google קוראת לפונקציה הזו כשהמפתח לא מתקבל
+    window.gm_authFailure = () => {
+      showMapMessage('Google לא קיבלה את המפתח למפה. כדאי לבדוק שהוא הועתק במלואו.', 'החלפת המפתח למפה');
+    };
+    window.initTelAvivMap = () => {
+      try {
+        initMap();
+      } catch (error) {
+        console.error(error);
+        showMapMessage('המפה לא נטענה. נסו לרענן את העמוד.');
+      }
+    };
+
+    const params = new URLSearchParams({
+      key: mapsKey, v: 'weekly', language: 'he', region: 'IL',
+      libraries: 'marker', loading: 'async', callback: 'initTelAvivMap'
+    });
+    const script = document.createElement('script');
+    script.src = 'https://maps.googleapis.com/maps/api/js?' + params;
+    script.async = true;
+    script.onerror = () => showMapMessage('המפה לא נטענה. בדקו את החיבור לאינטרנט ורעננו את העמוד.');
+    document.head.append(script);
+  }
+
+  // ---------- צ'אט ----------
+
+  const history = [];
+
+  const SYSTEM_PROMPT = [
+    'אתה מדריך טיולים ידידותי בתל אביב.',
+    'בכל תשובה בחר מקום אחד בלבד מהרשימה שלמטה, המתאים ביותר לשאלה ולהמשך השיחה.',
+    'החזר רק JSON במבנה הזה, בלי טקסט נוסף: {"placeId": "ה-id מהרשימה", "answer": "תשובה"}',
+    'התשובה בעברית, משפט אחד עד שלושה, בלי Markdown, ומזכירה את שם המקום שנבחר.',
+    'אל תמציא שעות פתיחה, מחירים, אירועים או מזג אוויר. אם שואלים עליהם, אמור שכדאי לבדוק מראש.',
+    'אם השאלה לא קשורה לטיול, ענה בקצרה שאתה עוזר בטיולים בתל אביב והצע מקום מהרשימה.',
+    'רשימת המקומות:',
+    JSON.stringify(PLACES.map((place) => ({
+      id: place.id, name: place.name, category: CATEGORY_NAMES[place.category],
+      description: place.text, goodForKids: place.kids, lat: place.lat, lng: place.lng
+    })))
+  ].join('\n');
+
+  class ChatError extends Error {}
+
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  async function sendOnce(contents) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
+    try {
+      const response = await fetch(GEMINI_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chatKey },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          contents: contents,
+          generationConfig: { responseMimeType: 'application/json' }
+        }),
+        signal: controller.signal
+      });
+      const data = await response.json().catch(() => null);
+      return { status: response.status, ok: response.ok, data: data };
+    } catch (error) {
+      throw new ChatError(error.name === 'AbortError'
+        ? 'המדריך לא ענה בזמן. נסו לשאול שוב.'
+        : 'אין חיבור למדריך כרגע. בדקו את האינטרנט ונסו שוב.');
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function errorFor(result) {
+    const details = JSON.stringify(result.data || '');
+    if (result.status === 429) return 'נשלחו יותר מדי שאלות, או שנגמרה המכסה של המפתח. נסו שוב מאוחר יותר.';
+    if (result.status === 503) return 'המדריך עמוס כרגע. נסו שוב בעוד דקה.';
+    if (result.status === 401 || result.status === 403 || /API_KEY_INVALID|API key/i.test(details)) {
+      return 'Google לא קיבלה את המפתח לצ\'אט. אפשר להחליף אותו בכפתור "החלפת מפתחות" בתחתית העמודה.';
+    }
+    return 'משהו השתבש אצל המדריך (שגיאה ' + result.status + '). נסו שוב.';
+  }
+
+  // מוצא JSON תקין עם מקום מהרשימה, גם אם יש טקסט לפניו או אחריו
+  function extractReply(text) {
+    for (let start = text.indexOf('{'); start !== -1; start = text.indexOf('{', start + 1)) {
+      for (let end = text.indexOf('}', start); end !== -1; end = text.indexOf('}', end + 1)) {
+        try {
+          const reply = JSON.parse(text.slice(start, end + 1));
+          if (findPlace(reply.placeId) && typeof reply.answer === 'string' && reply.answer.trim()) {
+            return { placeId: reply.placeId, answer: reply.answer.trim() };
+          }
+        } catch (error) { /* ממשיכים לחפש */ }
+      }
+    }
+    return null;
+  }
+
+  async function askGemini(question) {
+    const userTurn = { role: 'user', parts: [{ text: question }] };
+    const contents = history.concat(userTurn);
+
+    let result = await sendOnce(contents);
+    if (result.status === 429 || result.status === 503) {
+      await wait(RETRY_DELAY);
+      result = await sendOnce(contents);
+    }
+    if (!result.ok) throw new ChatError(errorFor(result));
+
+    const candidate = result.data && result.data.candidates && result.data.candidates[0];
+    const parts = (candidate && candidate.content && candidate.content.parts) || [];
+    const text = parts.filter((part) => part.text && !part.thought).map((part) => part.text).join('');
+    const reply = extractReply(text);
+    if (!reply) throw new ChatError('לא הצלחתי למצוא מקום מתאים. נסו לשאול במילים אחרות.');
+
+    history.push(userTurn, { role: 'model', parts: [{ text: JSON.stringify(reply) }] });
+    while (history.length > MAX_HISTORY) history.splice(0, 2);
+    return reply;
+  }
+
+  function setBusy(busy) {
+    $('ask-button').disabled = busy;
+    $('question').readOnly = busy;
+    $('answer').classList.toggle('is-loading', busy);
+  }
+
+  $('ask-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const question = $('question').value.trim();
+    if (!chatKey || $('ask-button').disabled) return;
+    if (!question) { $('question').focus(); return; }
+
+    setBusy(true);
+    $('answer').textContent = 'המדריך חושב…';
+    try {
+      const reply = await askGemini(question);
+      $('answer').textContent = reply.answer;
+      $('question').value = '';
+      selectPlace(reply.placeId);
+      $('answer').scrollIntoView({ block: 'nearest' }); // התשובה חשובה יותר מהמיקום ברשימה
+    } catch (error) {
+      if (!(error instanceof ChatError)) console.error(error);
+      $('answer').textContent = error instanceof ChatError ? error.message : 'משהו השתבש. נסו שוב.';
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  // ---------- התחלה ----------
+
+  buildList();
+
+  if (!chatKey) {
+    $('chat-notice').hidden = false;
+    $('answer').hidden = true;
+    $('question').disabled = true;
+    $('ask-button').disabled = true;
+  }
+
+  if (mapsKey || chatKey) loadMap();
+  else openSetup();
+})();

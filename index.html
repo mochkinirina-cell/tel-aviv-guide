@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="מפה וצ'אט שעוזרים לבחור לאן ללכת בתל אביב">
+  <title>מדריך טיולים חכם לתל אביב</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="app" id="app">
+    <main class="panel">
+      <header>
+        <h1>מדריך טיולים חכם לתל אביב</h1>
+        <p class="intro">בחרו מקום או שאלו את המדריך, והמפה תגיע אליו.</p>
+      </header>
+
+      <section class="chat" aria-label="שאלות למדריך">
+        <p class="answer" id="answer" role="status">שלום! ספרו לי מה בא לכם לעשות, ואמצא לכם מקום מתאים.</p>
+        <form class="ask" id="ask-form">
+          <input id="question" type="text" maxlength="500" autocomplete="off"
+                 aria-label="שאלה למדריך" placeholder="איפה כדאי לאכול עם ילדים?">
+          <button type="submit" id="ask-button">שאלו</button>
+        </form>
+        <div class="notice" id="chat-notice" hidden>
+          <p>הצ'אט עוד לא פעיל, כי חסר המפתח לצ'אט.</p>
+          <button type="button" class="link-button" data-open-setup>הוספת מפתח לצ'אט</button>
+        </div>
+      </section>
+
+      <div class="filters" id="filters" role="group" aria-label="סינון מקומות">
+        <button type="button" data-filter="all" aria-pressed="true">הכול</button>
+        <button type="button" data-filter="food" aria-pressed="false">אוכל</button>
+        <button type="button" data-filter="beach" aria-pressed="false">חופים</button>
+        <button type="button" data-filter="culture" aria-pressed="false">תרבות</button>
+      </div>
+
+      <ul class="places" id="places"></ul>
+
+      <footer>
+        <button type="button" class="link-button" data-open-setup>החלפת מפתחות</button>
+      </footer>
+    </main>
+
+    <section class="map-area" aria-label="מפת תל אביב">
+      <div id="map"></div>
+      <div class="map-message" id="map-message" hidden>
+        <p id="map-message-text"></p>
+        <button type="button" class="main-button" id="map-message-button" data-open-setup hidden>הוספת מפתח למפה</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="setup" id="setup" role="dialog" aria-modal="true" aria-labelledby="setup-title" hidden>
+    <form class="setup-card" id="setup-form" novalidate>
+      <h2 id="setup-title">ברוכים הבאים</h2>
+      <p class="setup-intro">מדביקים שני מפתחות ומתחילים</p>
+
+      <div class="field">
+        <label for="maps-key">מפתח למפה</label>
+        <div class="field-row">
+          <input id="maps-key" type="text" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <a href="https://developers.google.com/maps/demo-key" target="_blank" rel="noopener"
+             aria-label="להביא מפתח למפה, נפתח בלשונית חדשה">להביא מפתח</a>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="chat-key">מפתח לצ'אט</label>
+        <div class="field-row">
+          <input id="chat-key" type="text" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener"
+             aria-label="להביא מפתח לצ'אט, נפתח בלשונית חדשה">להביא מפתח</a>
+        </div>
+      </div>
+
+      <p class="setup-error" id="setup-error" role="alert"></p>
+      <button type="submit" class="main-button start-button">מתחילים</button>
+      <button type="button" class="link-button" id="setup-cancel" hidden>חזרה בלי לשנות</button>
+      <p class="setup-note">המפתחות נשמרים רק בדפדפן הזה.</p>
+    </form>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
